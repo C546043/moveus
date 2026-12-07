@@ -12,6 +12,10 @@ const statusEl = document.getElementById("family-sync-state");
 const familyLiveProfiles = { ME: null, MOM: null };
 const MAP_NOTE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const MAP_NOTE_MAX_LENGTH = 60;
+const SOCIAL_ROLES = ["ME", "MOM"];
+const CALENDAR_REACTIONS = { heart: "❤️", cheer: "👏", strong: "💪" };
+const CALENDAR_NOTE_MAX_LENGTH = 1000;
+const CALENDAR_COMMENT_MAX_LENGTH = 300;
 
 function familyDay(profile) {
   if (!profile) return null;
@@ -39,6 +43,7 @@ let authSignOutFn = null;
 let authBusy = false;
 let demoMode = false;
 let demoMapNote = null;
+let demoSocial = {};
 const DEMO_MAP_DAYS = { ME: DEMO_DAY_LIMIT, MOM: 5 };
 
 const configured = Boolean(
@@ -102,6 +107,8 @@ const errorText = (e) => {
 };
 
 function resetSubscriptions() {
+  workoutCalendar.close();
+  workoutCalendar.setPartnerProgress();
   try {
     unsubscribeMine?.();
   } catch (_) {}
@@ -119,7 +126,9 @@ function resetSubscriptions() {
   familyLiveProfiles.ME = null;
   familyLiveProfiles.MOM = null;
   demoMapNote = null;
+  demoSocial = {};
   window.updateFamilyMapProgress?.();
+  notifySocialChange();
   readSession++;
 }
 function enterDemo() {
@@ -134,12 +143,111 @@ function enterDemo() {
   if (typeof showScreen === "function") showScreen("title");
 }
 
+function timestampMillis(timestamp) {
+  return typeof timestamp?.toMillis === "function" ? timestamp.toMillis() : Number(timestamp) || 0;
+}
+
 function activeMapNote(note, now) {
   const text = typeof note?.text === "string" ? note.text.trim() : "";
-  const timestamp = note?.sentAt;
-  const sentAt = typeof timestamp?.toMillis === "function" ? timestamp.toMillis() : timestamp;
+  const sentAt = timestampMillis(note?.sentAt);
   return text && text.length <= MAP_NOTE_MAX_LENGTH &&
     Number.isFinite(sentAt) && now - sentAt < MAP_NOTE_LIFETIME_MS ? text : null;
+}
+
+function notifySocialChange() {
+  document.dispatchEvent(new Event("moveus-social-change"));
+}
+
+function socialFor(role) {
+  if (demoMode && role === "ME") return demoSocial;
+  return familyLiveProfiles[role]?.stageProgress?.social ?? {};
+}
+
+function socialText(value, max) {
+  const text = typeof value === "string" ? value.trim() : "";
+  return text.length <= max ? text : "";
+}
+
+function sortConversation(left, right) {
+  return left.sentAt - right.sentAt || left.id.localeCompare(right.id);
+}
+
+function calendarShares() {
+  const shares = [];
+  for (const role of SOCIAL_ROLES) {
+    for (const [date, note] of Object.entries(socialFor(role).notes ?? {})) {
+      const text = socialText(note?.text, CALENDAR_NOTE_MAX_LENGTH);
+      if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[\da-f-]{36}$/.test(note?.id)) continue;
+      const comments = [];
+      const reactions = [];
+      for (const sender of SOCIAL_ROLES) {
+        const social = socialFor(sender);
+        for (const [id, comment] of Object.entries(social.comments?.[note.id] ?? {})) {
+          const body = socialText(comment?.text, CALENDAR_COMMENT_MAX_LENGTH);
+          if (body) comments.push({ id, role: sender, text: body, sentAt: timestampMillis(comment.sentAt) });
+        }
+        const reaction = social.reactions?.[note.id];
+        if (sender !== role && Object.hasOwn(CALENDAR_REACTIONS, reaction)) {
+          reactions.push({ role: sender, emoji: CALENDAR_REACTIONS[reaction], reaction });
+        }
+      }
+      shares.push({ id: note.id, date, role, text, sentAt: timestampMillis(note.sentAt), comments: comments.sort(sortConversation), reactions });
+    }
+  }
+  return shares;
+}
+
+function familyConversation() {
+  const entries = [];
+  for (const role of SOCIAL_ROLES) {
+    const recent = demoMode && role === "ME" ? demoMapNote : familyLiveProfiles[role]?.stageProgress?.mapNote;
+    const archive = socialFor(role).messages ?? {};
+    const messages = Object.entries(archive).map(([id, note]) => ({
+      id, role, text: socialText(note?.text, MAP_NOTE_MAX_LENGTH), sentAt: timestampMillis(note?.sentAt)
+    })).filter(message => message.text);
+    const unarchived = unarchivedMapNote(recent, archive);
+    if (unarchived) messages.push({ ...unarchived, role });
+    entries.push(...messages);
+  }
+  for (const share of calendarShares()) {
+    entries.push(...share.comments.map(comment => ({ ...comment, context: `${share.date.slice(5).replace('-', '/')} 기록 댓글` })));
+  }
+  return entries.sort(sortConversation);
+}
+
+function unarchivedMapNote(note, archive) {
+  const text = socialText(note?.text, MAP_NOTE_MAX_LENGTH);
+  if (!text) return null;
+  const sentAt = timestampMillis(note.sentAt);
+  const id = /^[\da-f-]{36}$/.test(note.id) ? note.id : `legacy-${Math.trunc(sentAt)}`;
+  if (Object.hasOwn(archive, id)) return null;
+  if (!note.id && Object.values(archive).some(message => message?.text === text && timestampMillis(message.sentAt) === sentAt)) return null;
+  return { id, text, sentAt };
+}
+
+function canWriteFamilyData() {
+  return accountReady && profileRef && currentUser?.uid === auth?.currentUser?.uid;
+}
+
+function socialTimestamp() {
+  return demoMode ? Date.now() : serverTimestampFn?.();
+}
+
+async function writeSocial(path, value) {
+  if (demoMode) {
+    const holder = path.slice(0, -1).reduce((node, key) => node[key] ??= {}, demoSocial);
+    holder[path.at(-1)] = value;
+    notifySocialChange();
+    return;
+  }
+  if (!canWriteFamilyData()) throw new Error("로그인해 주세요.");
+  const social = path.reduceRight((entry, key) => ({ [key]: entry }), value);
+  try {
+    await setDocFn(profileRef, { stageProgress: { social } },
+      { mergeFields: [`stageProgress.social.${path.join('.')}`] });
+  } catch (error) {
+    throw new Error(errorText(error));
+  }
 }
 
 window.moveusCloud = {
@@ -151,6 +259,9 @@ window.moveusCloud = {
   },
   playerRole() {
     return demoMode ? "ME" : accountReady && currentUser ? roleOf(currentUser.uid) : null;
+  },
+  calendarOwner() {
+    return accountReady && currentUser?.uid === auth?.currentUser?.uid ? currentUser?.uid : null;
   },
   familyMapDays(activeDay) {
     if (demoMode) return DEMO_MAP_DAYS;
@@ -168,22 +279,54 @@ window.moveusCloud = {
       MOM: activeMapNote(familyLiveProfiles.MOM?.stageProgress?.mapNote, now),
     };
   },
+  calendarShares,
+  familyConversation,
+  async shareCalendarNote(date, value) {
+    const text = socialText(value, CALENDAR_NOTE_MAX_LENGTH);
+    if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("공유할 메모를 1~1,000자로 적어 주세요.");
+    const existing = socialFor(this.playerRole()).notes?.[date];
+    await writeSocial(["notes", date], {
+      id: existing?.id ?? crypto.randomUUID(), text, sentAt: existing?.sentAt ?? socialTimestamp()
+    });
+  },
+  async unshareCalendarNote(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    await writeSocial(["notes", date], null);
+  },
+  async commentOnCalendarNote(shareId, value) {
+    const text = socialText(value, CALENDAR_COMMENT_MAX_LENGTH);
+    if (!text) throw new Error("댓글을 1~300자로 적어 주세요.");
+    if (!calendarShares().some(share => share.id === shareId)) throw new Error("공유가 종료된 기록이에요.");
+    await writeSocial(["comments", shareId, crypto.randomUUID()], { text, sentAt: socialTimestamp() });
+  },
+  async reactToCalendarNote(shareId, reaction) {
+    const participant = this.playerRole();
+    if (!Object.hasOwn(CALENDAR_REACTIONS, reaction) || !calendarShares().some(share => share.id === shareId && share.role !== participant)) return;
+    const old = socialFor(participant).reactions?.[shareId];
+    await writeSocial(["reactions", shareId], old === reaction ? null : reaction);
+  },
   async postMapNote(value) {
     const text = String(value ?? "").trim().replace(/\s+/g, " ");
     if (!text || text.length > MAP_NOTE_MAX_LENGTH) throw new Error("글을 1~60자 사이로 적어 주세요.");
+    const id = crypto.randomUUID();
     if (demoMode) {
-      demoMapNote = { text, sentAt: Date.now() };
+      demoMapNote = { id, text, sentAt: Date.now() };
+      await writeSocial(["messages", id], demoMapNote);
       return;
     }
-    if (!accountReady || !profileRef || currentUser?.uid !== auth?.currentUser?.uid) {
+    if (!canWriteFamilyData()) {
       throw new Error("로그인한 뒤 글을 남겨 주세요.");
     }
-    // 운동 기록과 별도로 말풍선 필드만 갱신합니다.
+    const note = { id, text, sentAt: socialTimestamp() };
+    const role = roleOf(currentUser.uid);
+    const previous = unarchivedMapNote(familyLiveProfiles[role]?.stageProgress?.mapNote, socialFor(role).messages ?? {});
+    const messages = { [id]: note };
+    if (previous) messages[previous.id] = previous;
     try {
       await setDocFn(
         profileRef,
-        { stageProgress: { mapNote: { text, sentAt: serverTimestampFn() } } },
-        { mergeFields: ["stageProgress.mapNote"] },
+        { stageProgress: { mapNote: note, social: { messages } } },
+        { mergeFields: ["stageProgress.mapNote", ...Object.keys(messages).map(key => `stageProgress.social.messages.${key}`)] },
       );
     } catch (error) {
       throw new Error(errorText(error));
@@ -229,6 +372,7 @@ function paintProfile(uid, profile, fromCache = false) {
   const role = roleOf(uid);
   if (role === "UNKNOWN") return;
   familyLiveProfiles[role] = profile || null;
+  notifySocialChange();
   window.updateFamilyMapProgress?.();
   const prefix = role === "ME" ? "family-me" : "family-mom";
   const completed = Math.max(
@@ -388,7 +532,9 @@ async function startCloud() {
         )
           return;
         if (mySnapshot.exists()) {
-          window.moveusCloudRestore(mySnapshot.data());
+          const profile = mySnapshot.data();
+          familyLiveProfiles[roleOf(user.uid)] = profile;
+          window.moveusCloudRestore(profile);
         } else {
           if (typeof loadStageCompletion === "function") loadStageCompletion();
           await writeStageProgress(myRef, window.moveusCloudSnapshot());
@@ -425,11 +571,13 @@ async function startCloud() {
           partnerRef,
           (snapshot) => {
             if (session !== readSession) return;
+            const profile = snapshot.exists() ? snapshot.data() : null;
             paintProfile(
               partnerUid,
-              snapshot.exists() ? snapshot.data() : null,
+              profile,
               snapshot.metadata.fromCache,
             );
+            workoutCalendar.setPartnerProgress(profile?.completedThrough, profile?.stageProgress?.activity);
           },
           (e) => {
             document.getElementById("family-progress-hint").textContent =

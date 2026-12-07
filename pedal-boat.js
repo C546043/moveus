@@ -57,6 +57,7 @@ function restorePedalPosition() {
 function pedalOnce() {
   if (gamePhase !== 'pedal' || gamePaused || pedalReps >= workout.boat.total) return;
   pedalReps++;
+  recordExerciseRep('boat');
   if (pedalReps % workout.boat.reps === 0) gamePhase = 'boatCoast';
   clearBanner();
   saveProgress();

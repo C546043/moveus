@@ -13,7 +13,7 @@
     <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
   </head>
   <body>
-    <audio id="background-music" src="assets/wood-chapter-whispers-of-the-grove.mp3" preload="none" loop></audio>
+    <audio id="background-music" data-src="assets/wood-chapter-whispers-of-the-grove.mp3" preload="none" loop muted></audio>
     <main id="game-root" aria-label="MOVE:US 게임">
       <!-- 픽셀 게임: 브라우저 창 전체를 차지합니다. -->
       <div id="game-container"></div>
@@ -29,26 +29,101 @@
       </button>
 
       <!-- STEP 15: 두 사람용 로그인 및 상대방 진행도 -->
-      <div id="family-account" class="family-account hidden" aria-live="polite">
-        <span id="family-account-name">ME</span>
-        <span id="family-sync-state">연결 중</span>
-        <button
-          type="button"
-          id="family-open-progress"
-          class="family-tiny-button"
-          aria-label="엄마와 나의 운동 진행도 보기"
-        >
-          ♡ 함께보기
-        </button>
-        <button
-          type="button"
-          id="family-logout"
-          class="family-tiny-button"
-          aria-label="현재 계정 로그아웃"
-        >
-          로그아웃
-        </button>
+      <div class="family-controls">
+        <div id="family-account" class="family-account hidden" aria-live="polite">
+          <span id="family-account-name">ME</span>
+          <span id="family-sync-state">연결 중</span>
+          <button
+            type="button"
+            id="family-open-progress"
+            class="family-tiny-button"
+            aria-label="엄마와 나의 운동 진행도 보기"
+          >
+            ♡ 함께보기
+          </button>
+          <button
+            type="button"
+            id="family-logout"
+            class="family-tiny-button"
+            aria-label="현재 계정 로그아웃"
+          >
+            로그아웃
+          </button>
+        </div>
+        <div id="workout-calendar" class="workout-calendar">
+          <button id="workout-calendar-toggle" class="calendar-toggle" type="button"
+            aria-label="운동 캘린더" title="운동 캘린더" aria-expanded="false" aria-controls="workout-calendar-panel">
+            <span class="calendar-icon" aria-hidden="true">
+              <span id="workout-calendar-icon-date" class="calendar-icon-date"></span>
+            </span>
+          </button>
+        </div>
       </div>
+
+      <section id="workout-calendar-panel" class="calendar-panel" aria-labelledby="workout-calendar-title" inert>
+        <header class="calendar-header">
+          <button id="workout-calendar-today" class="calendar-button" type="button">오늘</button>
+          <h2 id="workout-calendar-title">운동 캘린더</h2>
+          <button id="workout-calendar-close" class="calendar-button" type="button">월드맵 →</button>
+        </header>
+        <div class="calendar-workspace">
+          <div class="calendar-board">
+            <nav class="calendar-month" aria-label="달력 월 선택">
+              <button id="workout-calendar-prev" class="calendar-button" type="button" aria-label="이전 달">◀</button>
+              <h3 id="workout-calendar-month" aria-live="polite"></h3>
+              <button id="workout-calendar-next" class="calendar-button" type="button" aria-label="다음 달">▶</button>
+            </nav>
+            <div class="calendar-track-key" role="group" aria-label="달력에 표시할 사람">
+              <label class="calendar-key-self">
+                <input id="workout-calendar-show-self" type="checkbox" checked>
+                <span>나</span>
+              </label>
+              <label class="calendar-key-partner">
+                <input id="workout-calendar-show-partner" type="checkbox" checked>
+                <span id="workout-calendar-partner-key">엄마</span>
+              </label>
+            </div>
+            <div class="calendar-weekdays" aria-hidden="true">
+              <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+            </div>
+            <div id="workout-calendar-days" class="calendar-days" aria-label="운동 날짜"></div>
+          </div>
+          <aside class="calendar-details" aria-label="운동 기록과 메모">
+            <section class="calendar-month-totals" aria-labelledby="workout-calendar-month-totals-title">
+              <h3 id="workout-calendar-month-totals-title">이 달의 누적 기록</h3>
+              <div id="workout-calendar-month-totals" class="calendar-month-people"></div>
+            </section>
+            <section id="workout-calendar-details" class="calendar-summary" aria-labelledby="workout-calendar-date">
+              <div class="calendar-summary-heading" aria-live="polite">
+                <h3 id="workout-calendar-date"></h3>
+              </div>
+              <div id="workout-calendar-daily-logs" class="calendar-daily-logs"></div>
+              <div class="calendar-memo">
+                <div class="calendar-share-actions">
+                  <button id="workout-calendar-memo-open" class="calendar-button calendar-memo-open" type="button">＋ 나에게 글 남기기</button>
+                  <button id="workout-calendar-share" class="calendar-button" type="button" disabled>상대방에게 공유</button>
+                </div>
+                <p id="workout-calendar-memo-preview" class="calendar-memo-preview"></p>
+                <p id="workout-calendar-share-status" class="calendar-empty" role="status"></p>
+              </div>
+              <div id="workout-calendar-shares" class="calendar-shares"></div>
+            </section>
+          </aside>
+        </div>
+        <dialog id="workout-calendar-memo" class="calendar-memo-dialog" aria-labelledby="workout-calendar-memo-title">
+          <form id="workout-calendar-memo-form">
+            <h3 id="workout-calendar-memo-title">나에게 글 남기기</h3>
+            <p id="workout-calendar-memo-date"></p>
+            <textarea id="workout-calendar-memo-text" rows="6" aria-label="그날의 메모"
+              placeholder="오늘의 운동이나 기억하고 싶은 일을 적어보세요."></textarea>
+            <p id="workout-calendar-memo-status" role="status"></p>
+            <div class="calendar-memo-actions">
+              <button id="workout-calendar-memo-cancel" class="calendar-button" type="button">취소</button>
+              <button class="calendar-button calendar-memo-open" type="submit">저장</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
 
       <section
         id="family-progress"
@@ -183,19 +258,26 @@
           </section>
           <p id="map-status" class="status-chip hidden" aria-live="polite"></p>
           <div id="map-note" class="map-note hidden">
-            <form id="map-note-form" class="map-note-card hidden">
-              <label id="map-note-label" for="map-note-text"></label>
-              <input id="map-note-text" type="text" maxlength="60" required autocomplete="off" placeholder="하고 싶은 말">
-              <div class="map-note-actions">
-                <small>24시간 동안 표시</small>
-                <button id="map-note-submit" type="submit" class="pixel-button small primary">남기기</button>
-              </div>
-              <p id="map-note-feedback" class="map-note-feedback" role="status"></p>
-            </form>
-            <button id="map-note-toggle" type="button" class="pixel-button small" aria-expanded="false" aria-controls="map-note-form"></button>
+            <button id="map-note-toggle" type="button" class="pixel-button small" aria-expanded="false" aria-controls="map-chat-dialog" aria-haspopup="dialog"></button>
           </div>
         </div>
       </section>
+      <dialog id="map-chat-dialog" class="map-chat-dialog" aria-labelledby="map-note-label">
+        <div class="map-chat-content">
+          <header class="map-chat-header">
+            <button id="map-chat-back" type="button" class="pixel-button small" aria-label="월드맵으로 돌아가기">←</button>
+            <h2 id="map-note-label"></h2>
+          </header>
+          <ol id="map-note-history" class="map-note-history" aria-label="대화 기록" aria-live="polite"></ol>
+          <form id="map-note-form" class="map-note-card">
+            <div class="map-note-actions">
+              <input id="map-note-text" type="text" maxlength="60" required autocomplete="off" enterkeyhint="send" autofocus>
+              <button id="map-note-submit" type="submit" class="pixel-button small primary">보내기</button>
+            </div>
+            <p id="map-note-feedback" class="map-note-feedback" role="status"></p>
+          </form>
+        </div>
+      </dialog>
 
       <!-- 3. 스테이지: 스쿼트 → 중간 2종 랜덤 → 월 엔젤 요리 -->
       <section
@@ -497,6 +579,7 @@
     <script src="title-scenery.js"></script>
     <script src="character-sprites.js"></script>
     <script src="sketch.js"></script>
+    <script src="workout-calendar.js"></script>
     <script src="pose-tracking.js"></script>
     <script src="squat-tracker.js"></script>
     <script src="pushup-tracker.js"></script>

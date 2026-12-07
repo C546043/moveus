@@ -64,12 +64,18 @@ const EXERCISE_GUIDES = {
 let currentExerciseGuide = null;
 const DEMO_DAY_LIMIT = 3;
 const WORKOUT_SAVE_VERSION = 11;
+const EXERCISE_NAMES = {
+  jump: '스쿼트',
+  boat: '싱글 레그 밸런스',
+  wall: '무릎 대고 푸시업',
+  climb: '스탠딩 힙 어브덕션',
+  cook: '월 엔젤'
+};
 // 게임 내부 저장소는 그대로 유지하되, 로그인하면 family-cloud.js가 서버에 동기화합니다.
 // 오프라인 테스트에서는 새로고침할 때 초기화됩니다.
 const sessionStageProgress = new Map();
-const stageActivity = new Map();
-const stageReplayCounts = new Map();
-const stageUnlockDays = new Map();
+const ownStageHistory = createStageHistory();
+const { stageActivity, stageReplayCounts, stageUnlockDays, calendarExerciseCounts, calendarReplayCounts } = ownStageHistory;
 // 각 탭의 완료 기록을 별도로 저장하면 동시 플레이나 재전송에도 두 기록이 합쳐집니다.
 const stageActivityId = 's' + Array.from(crypto.getRandomValues(new Uint32Array(4)),
   value => value.toString(16).padStart(8, '0')).join('');
@@ -112,6 +118,10 @@ const MAP_SPEECH_LINES = {
 };
 let mapSpeech = null;
 let mapNoteComposerVersion = 0;
+let mapConversationSignature = '';
+const mapMessageTimeFormatter = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit'
+});
 
 function calendarDay(time) {
   const parts = Object.fromEntries(calendarFormatter.formatToParts(time).map(({ type, value }) => [type, value]));
@@ -142,10 +152,18 @@ function latestPlayableDay() {
   return canEnterStage(completedThrough + 1) ? completedThrough + 1 : Math.max(1, completedThrough);
 }
 
-function mergeStageActivity(activity) {
+function createStageHistory() {
+  return {
+    stageActivity: new Map(), stageReplayCounts: new Map(), stageUnlockDays: new Map(),
+    calendarExerciseCounts: new Map(), calendarReplayCounts: new Map()
+  };
+}
+
+function mergeStageActivity(activity, history = ownStageHistory) {
+  const { stageActivity, stageReplayCounts, stageUnlockDays, calendarExerciseCounts, calendarReplayCounts } = history;
   for (const [id, source] of Object.entries(activity ?? {})) {
     if (!/^s[0-9a-f]{32}$/.test(id) || !source) continue;
-    const current = stageActivity.get(id) ?? { replays: {}, unlockDays: {} };
+    const current = stageActivity.get(id) ?? { replays: {}, unlockDays: {}, exerciseDays: {}, replayDays: {} };
     for (const [key, count] of Object.entries(source.replays ?? {})) {
       const day = Number(key);
       if (!Number.isInteger(day) || day < 1 || day > 9999 || !Number.isSafeInteger(count) || count <= 0) continue;
@@ -160,14 +178,58 @@ function mergeStageActivity(activity) {
       if (!current.unlockDays[day] || date < current.unlockDays[day]) current.unlockDays[day] = date;
       if (!stageUnlockDays.has(day) || date < stageUnlockDays.get(day)) stageUnlockDays.set(day, date);
     }
+    for (const [date, counts] of Object.entries(source.exerciseDays ?? {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !counts) continue;
+      const previousCounts = current.exerciseDays[date] ?? {};
+      const dayTotal = calendarExerciseCounts.get(date) ?? {};
+      for (const exercise of Object.keys(EXERCISE_NAMES)) {
+        const count = counts[exercise];
+        const previous = previousCounts[exercise] ?? 0;
+        if (!Number.isSafeInteger(count) || count <= previous) continue;
+        previousCounts[exercise] = count;
+        dayTotal[exercise] = (dayTotal[exercise] ?? 0) + count - previous;
+      }
+      if (Object.keys(previousCounts).length) {
+        current.exerciseDays[date] = previousCounts;
+        calendarExerciseCounts.set(date, dayTotal);
+      }
+    }
+    for (const [date, counts] of Object.entries(source.replayDays ?? {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !counts) continue;
+      const previousCounts = current.replayDays[date] ?? {};
+      const dayTotal = calendarReplayCounts.get(date) ?? new Map();
+      for (const [key, count] of Object.entries(counts)) {
+        const day = Number(key);
+        if (!Number.isInteger(day) || day < 1 || day > 9999) continue;
+        const previous = previousCounts[day] ?? 0;
+        if (!Number.isSafeInteger(count) || count <= previous) continue;
+        previousCounts[day] = count;
+        dayTotal.set(day, (dayTotal.get(day) ?? 0) + count - previous);
+      }
+      if (Object.keys(previousCounts).length) {
+        current.replayDays[date] = previousCounts;
+        calendarReplayCounts.set(date, dayTotal);
+      }
+    }
     stageActivity.set(id, current);
   }
 }
 
+function recordExerciseRep(exercise) {
+  const date = todayInGame();
+  const counts = stageActivity.get(stageActivityId)?.exerciseDays[date];
+  mergeStageActivity({ [stageActivityId]: { exerciseDays: { [date]: { [exercise]: (counts?.[exercise] ?? 0) + 1 } } } });
+  if (currentStage <= completedThrough) window.moveusCloud?.queueSave?.({ activityOnly: true });
+}
+
 function recordStageClear(day, replay) {
   const recorded = stageActivity.get(stageActivityId);
+  const date = todayInGame();
   const change = replay
-    ? { replays: { [day]: (recorded?.replays[day] ?? 0) + 1 } }
+    ? {
+      replays: { [day]: (recorded?.replays[day] ?? 0) + 1 },
+      replayDays: { [date]: { [day]: (recorded?.replayDays[date]?.[day] ?? 0) + 1 } }
+    }
     : { unlockDays: { [day]: calendarDay(Date.now() + CALENDAR_DAY_MS) } };
   mergeStageActivity({ [stageActivityId]: change });
 }
@@ -177,6 +239,9 @@ function clearStageRecords() {
   stageActivity.clear();
   stageReplayCounts.clear();
   stageUnlockDays.clear();
+  calendarExerciseCounts.clear();
+  calendarReplayCounts.clear();
+  workoutCalendar.resetDemoNotes();
 }
 // 주간 경로는 세 가지 배치를 순환합니다.
 // WEEK 1은 원래 길을 그대로 사용합니다. WEEK 2, 3에서 살짝씩 굴곡이 달라집니다.
@@ -408,7 +473,6 @@ function setup() {
   loadImage('assets/pixel-meadow.png', texture => { meadowTexture = texture; });
   frameRate(30);
   textFont('monospace');
-  loadStageCompletion();
   connectButtons();
   connectMapGestures(canvas.elt);
   showScreen('title');
@@ -606,6 +670,8 @@ function drawWorldMap() {
   if (mapCalendarDay !== calendar) {
     if (mapCalendarDay) setMapStatus('');
     mapCalendarDay = calendar;
+    workoutCalendar.updateIconDate(calendar);
+    workoutCalendar.refresh();
     updateFamilyMapProgress();
   }
   if (!mapDrag) {
@@ -856,24 +922,36 @@ function drawStageIcon(stage, number, accent, playableDay, badgeRight) {
 }
 
 function drawStageReplayCount(left, top, count, badgeRight) {
-  const label = `${count}회\u2009누적!`;
-  push();
+  const label = stageReplayBadgeLabel(count);
   const ctx = drawingContext;
-  ctx.font = `bold ${Math.max(13, 10.5 / sceneScale)}px "Press Start 2P", "Malgun Gothic", sans-serif`;
+  ctx.save();
+  ctx.font = stageReplayBadgeFont(Math.max(13, 10.5 / sceneScale));
+  ctx.translate(Math.min(left + 32, badgeRight - ctx.measureText(label).width - 5), top + 47);
+  paintStageReplayBadge(ctx, label, Math.max(1.7, 1.65 / sceneScale));
+  ctx.restore();
+}
+
+function stageReplayBadgeLabel(count) {
+  return `${count}회\u2009누적!`;
+}
+
+function stageReplayBadgeFont(size) {
+  return `bold ${size}px "Press Start 2P", "Malgun Gothic", sans-serif`;
+}
+
+function paintStageReplayBadge(ctx, label, strokeWidth) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  translate(Math.min(left + 32, badgeRight - ctx.measureText(label).width - 5), top + 47);
-  rotate(-.10);
+  ctx.rotate(-.10);
   ctx.lineJoin = 'bevel';
   ctx.strokeStyle = '#fff4d8';
-  ctx.lineWidth = Math.max(1.7, 1.65 / sceneScale);
+  ctx.lineWidth = strokeWidth;
   ctx.fillStyle = '#bc283e';
   ctx.strokeText(label, 0, 0);
   ctx.fillText(label, 0, 0);
   ctx.fillStyle = '#e74750';
   ctx.fillRect(-5, 6, 2, 2);
   ctx.fillRect(-3, 3, 2, 2);
-  pop();
 }
 
 function drawMapNumber(number, centerX, top) {
@@ -917,7 +995,7 @@ function connectMapGestures(canvas) {
   const root = document.getElementById('game-root');
 
   root.addEventListener('wheel', event => {
-    if (screenMode !== 'map' || event.ctrlKey || event.target?.closest?.('#family-progress, #family-auth, #map-note')) return;
+    if (screenMode !== 'map' || workoutCalendar.isOpen() || event.ctrlKey || event.target?.closest?.('#family-progress, #family-auth, #map-note, #map-chat-dialog, #workout-calendar')) return;
     event.preventDefault();
     if (event.timeStamp - lastWheelAt > 160) {
       wheelDistance = 0;
@@ -988,6 +1066,7 @@ function showScreen(next) {
     document.getElementById(`${id}-screen`).classList.toggle('hidden', id !== next);
   }
   resetMapNoteComposer();
+  workoutCalendar.close();
   if (next === 'map') updateFamilyMapProgress();
   holdLeft = false;
   holdRight = false;
@@ -1285,6 +1364,7 @@ function moveusCloudMergeActivity(profile) {
     completedThrough = remoteCompleted;
     restoreCloudStage(profile);
   }
+  workoutCalendar.refresh();
 }
 
 function moveusProfilePlayableDay(profile) {
@@ -1334,7 +1414,7 @@ function moveusCloudSnapshot() {
     countLabel,
     stageProgress: {
       current: p ? JSON.parse(JSON.stringify(p)) : null,
-      activity: activity ? { [stageActivityId]: { replays: { ...activity.replays }, unlockDays: { ...activity.unlockDays } } } : {}
+      activity: activity ? { [stageActivityId]: structuredClone(activity) } : {}
     }
   };
 }
@@ -1452,6 +1532,7 @@ function onActionDown() {
     clearBanner();
   } else if (gamePhase === 'cook' && !cookAction && cookReps < workout.cook.reps) {
     cookReps++;
+    recordExerciseRep('cook');
     cookAction = { elapsed: 0, duration: .34 };
     clearBanner();
     saveProgress();
@@ -1505,15 +1586,8 @@ function clearStage() {
   card.classList.toggle('weekly-clear',weekMilestone && !monthMilestone);
   card.classList.toggle('monthly-clear',monthMilestone);
   document.getElementById('clear-title').textContent=`DAY ${currentStage} CLEAR!`;
-  const exerciseNames = {
-    jump: '스쿼트',
-    boat: '싱글 레그 밸런스',
-    wall: '무릎 대고 푸시업',
-    climb: '스탠딩 힙 어브덕션',
-    cook: '월 엔젤'
-  };
   const completedExercises = ['jump', ...middleMissions, 'cook']
-    .filter(mission => !skippedMissions.has(mission)).map(mission => exerciseNames[mission]);
+    .filter(mission => !skippedMissions.has(mission)).map(mission => EXERCISE_NAMES[mission]);
   document.getElementById('clear-summary').textContent = completedExercises.length
     ? `오늘 완료한 운동: ${completedExercises.join(' · ')}` : '오늘의 운동을 건너뛰었어요.';
   const milestone = document.getElementById('clear-milestone');
@@ -1571,6 +1645,7 @@ function updateGame() {
       if (t >= 1) {
         jumpAnimation = null;
         jumpCount++;
+        recordExerciseRep('jump');
         if (jumpCount === workout.jump.total) {
           startNextMission('jump');
         } else if (jumpCount % workout.jump.reps === 0) {
@@ -1607,6 +1682,7 @@ function updateGame() {
       if (t >= 1) {
         wallAnimation = null;
         wallCount++;
+        recordExerciseRep('wall');
         if (wallCount % workout.wall.reps === 0) {
           resetPushupQueue();
         }
@@ -1638,6 +1714,7 @@ function updateGame() {
         ladderAnimation = null;
         ladderStep++;
         ladderCount++;
+        recordExerciseRep('climb');
         if (ladderStep === workout.climb.reps) {
           if (climbSection === workout.climb.turns - 1) {
             gamePhase = 'climbExit';
@@ -2294,11 +2371,15 @@ function drawCharacter(x, y, celebrating = false, role = window.moveusCloud?.pla
 // ------------------------------------------------------------
 // 기존 버튼 + 미션 키보드/터치 버튼 연결
 // ------------------------------------------------------------
+const BACKGROUND_MUSIC_MUTED = true;
 const BACKGROUND_MUSIC_GAIN = 0.15;
 let backgroundMusicContext = null;
 
 function startBackgroundMusic() {
   const music = document.getElementById('background-music');
+  music.muted = BACKGROUND_MUSIC_MUTED;
+  if (music.muted) return;
+  if (!music.hasAttribute('src')) music.src = music.dataset.src;
   const AudioContext = window.AudioContext ?? window.webkitAudioContext;
   if (!backgroundMusicContext && AudioContext) {
     let context;
@@ -2322,32 +2403,91 @@ function startBackgroundMusic() {
   music.play().catch(error => console.warn('[MOVE:US] 배경음악 재생:', error));
 }
 
+function closeMapChat(restoreFocus = true) {
+  const dialog = document.getElementById('map-chat-dialog');
+  if (!dialog.open) return;
+  dialog.close();
+  const toggle = document.getElementById('map-note-toggle');
+  toggle.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) toggle.focus({ preventScroll: true });
+  renderMapConversation();
+}
+
 function resetMapNoteComposer() {
   mapNoteComposerVersion++;
+  closeMapChat(false);
   const role = screenMode === 'map' ? window.moveusCloud?.playerRole?.() : null;
   document.getElementById('map-note').classList.toggle('hidden', !role);
   const form = document.getElementById('map-note-form');
   form.reset();
-  form.classList.add('hidden');
   const toggle = document.getElementById('map-note-toggle');
   toggle.setAttribute('aria-expanded', 'false');
   const label = role === 'MOM' ? '딸한테 글 남기기' : '엄마한테 글 남기기';
   toggle.textContent = label;
   document.getElementById('map-note-label').textContent = label;
+  const input = document.getElementById('map-note-text');
+  input.placeholder = label;
+  input.setAttribute('aria-label', label);
   document.getElementById('map-note-submit').disabled = false;
   document.getElementById('map-note-feedback').textContent = '';
+  renderMapConversation();
+}
+
+function renderMapConversation() {
+  const role = screenMode === 'map' && document.getElementById('map-chat-dialog').open
+    ? window.moveusCloud?.playerRole?.() : null;
+  const history = document.getElementById('map-note-history');
+  const entries = role ? window.moveusCloud.familyConversation() : [];
+  const signature = JSON.stringify([role, entries]);
+  if (signature === mapConversationSignature) return;
+  mapConversationSignature = signature;
+
+  const distanceFromBottom = history.scrollHeight - history.scrollTop - history.clientHeight;
+  const scrollTop = history.scrollTop;
+  history.replaceChildren(...entries.map(entry => {
+    const item = document.createElement('li');
+    item.className = entry.role === role ? 'map-conversation-self' : 'map-conversation-partner';
+    const sender = document.createElement('small');
+    const person = entry.role === role ? '나' : entry.role === 'MOM' ? '엄마' : '딸';
+    sender.textContent = entry.context ? `${person} · ${entry.context}` : person;
+    const message = document.createElement('p');
+    message.textContent = entry.text;
+    item.append(sender, message);
+    const sentDate = new Date(entry.sentAt);
+    if (entry.sentAt > 0 && Number.isFinite(sentDate.getTime())) {
+      const time = document.createElement('time');
+      time.dateTime = sentDate.toISOString();
+      time.textContent = mapMessageTimeFormatter.format(sentDate);
+      item.tabIndex = 0;
+      item.append(time);
+    }
+    return item;
+  }));
+  history.scrollTop = distanceFromBottom <= 16 ? history.scrollHeight : scrollTop;
 }
 
 function connectMapNoteComposer() {
+  const dialog = document.getElementById('map-chat-dialog');
   const toggle = document.getElementById('map-note-toggle');
   const form = document.getElementById('map-note-form');
   const input = document.getElementById('map-note-text');
   const submit = document.getElementById('map-note-submit');
   const feedback = document.getElementById('map-note-feedback');
+  const history = document.getElementById('map-note-history');
+  document.addEventListener('moveus-social-change', renderMapConversation);
   toggle.addEventListener('click', () => {
-    const open = !form.classList.toggle('hidden');
-    toggle.setAttribute('aria-expanded', String(open));
-    if (open) input.focus();
+    if (dialog.open) return;
+    dialog.showModal();
+    toggle.setAttribute('aria-expanded', 'true');
+    renderMapConversation();
+  });
+  document.getElementById('map-chat-back').addEventListener('click', () => closeMapChat());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) closeMapChat();
+  });
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeMapChat();
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -2355,12 +2495,13 @@ function connectMapNoteComposer() {
     const version = mapNoteComposerVersion;
     const draft = input.value;
     submit.disabled = true;
-    feedback.textContent = '글을 올리는 중…';
+    feedback.textContent = '보내는 중…';
     try {
       await window.moveusCloud.postMapNote(draft);
       if (version !== mapNoteComposerVersion) return;
       if (input.value === draft) input.value = '';
-      feedback.textContent = window.moveusCloud.isDemo() ? '시연 말풍선에 올렸어요.' : '글을 남겼어요.';
+      feedback.textContent = '';
+      history.scrollTop = history.scrollHeight;
     } catch (error) {
       if (version === mapNoteComposerVersion) feedback.textContent = error.message || '글을 올리지 못했어요.';
     } finally {
@@ -2398,8 +2539,8 @@ function connectButtons() {
     setTimeout(() => windowResized(), 60);
   });
   window.addEventListener('keydown', event => {
-    if (screenMode === 'map' && !mapDrag && (event.code === 'ArrowLeft' || event.code === 'ArrowRight') &&
-        !event.target?.closest?.('#family-progress, #family-auth, #map-note, input, textarea, select')) {
+    if (screenMode === 'map' && !workoutCalendar.isOpen() && !mapDrag && (event.code === 'ArrowLeft' || event.code === 'ArrowRight') &&
+        !event.target?.closest?.('#family-progress, #family-auth, #map-note, #map-chat-dialog, #workout-calendar, input, textarea, select')) {
       event.preventDefault();
       if (!event.repeat) setMapWeek(mapWeek + (event.code === 'ArrowRight' ? 1 : -1), true);
     }
@@ -2413,7 +2554,7 @@ function connectButtons() {
     }
   });
   window.addEventListener('keyup', event => {
-    if (event.code === 'Space') {
+    if (event.code === 'Space' && screenMode === 'game') {
       event.preventDefault();
       onActionUp();
     }
@@ -2439,10 +2580,7 @@ async function toggleFullscreen() {
 function keyPressed() {
   if (keyCode === ESCAPE) {
     if (screenMode === 'game') returnToMap();
-    else if (screenMode === 'map' && !document.getElementById('map-note-form').classList.contains('hidden')) {
-      document.getElementById('map-note-toggle').click();
-      document.getElementById('map-note-toggle').focus();
-    }
+    else if (screenMode === 'map' && document.getElementById('map-chat-dialog').open) closeMapChat();
     else if (screenMode === 'map' || screenMode === 'howto') showScreen('title');
     return false;
   }
