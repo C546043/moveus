@@ -441,7 +441,7 @@ const workoutCalendar = (() => {
     first.setUTCMonth(first.getUTCMonth() + step);
     const month = first.toISOString().slice(0, 7);
     const today = todayInGame();
-    const latestRecord = pairedMonthRecords(first).findLast(record =>
+    const latestRecord = pairedMonthRecords(first).reverse().find(record =>
       (showSelf.checked && (record.active || record.memo)) || (showPartner.checked && record.partner.active));
     selected = today.startsWith(month) ? today : latestRecord?.date ?? `${month}-01`;
     refresh();
