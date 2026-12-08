@@ -11,6 +11,7 @@ const workoutCalendar = (() => {
   const showSelf = element('workout-calendar-show-self');
   const showPartner = element('workout-calendar-show-partner');
   const details = element('workout-calendar-details');
+  const messages = element('workout-calendar-messages');
   const memoOpen = element('workout-calendar-memo-open');
   const memoSection = memoOpen.closest('.calendar-memo');
   const memoDialog = element('workout-calendar-memo');
@@ -39,6 +40,7 @@ const workoutCalendar = (() => {
   let wheelDirection = 0;
   let wheelDistance = 0;
   let renderedShares = '';
+  let renderedShareDate = '';
   let calendarSession = 0;
 
   function isOpen() {
@@ -387,6 +389,10 @@ const workoutCalendar = (() => {
     const focusedShare = active?.dataset.commentShare;
     if (focusedShare) commentDrafts.set(focusedShare, active.value);
     sharesPanel.replaceChildren(...shares.map(share => renderSharedNote(share, role, partnerName)));
+    if (renderedShareDate !== selected) {
+      sharesPanel.scrollTop = 0;
+      renderedShareDate = selected;
+    }
     if (focusedShare) {
       const field = sharesPanel.querySelector(`[data-comment-share="${focusedShare}"]`);
       field?.focus({ preventScroll: true });
@@ -461,6 +467,7 @@ const workoutCalendar = (() => {
     calendarSession++;
     sharesPanel.replaceChildren();
     renderedShares = '';
+    renderedShareDate = '';
     shareStatus.textContent = '';
     commentDrafts.clear();
     panel.inert = true;
@@ -521,7 +528,10 @@ const workoutCalendar = (() => {
     if (!cell) return;
     selected = cell.dataset.date;
     refresh();
-    if (matchMedia('(max-width: 820px)').matches) details.scrollIntoView({ block: 'nearest' });
+    if (matchMedia('(max-width: 820px)').matches) {
+      const destination = sharesPanel.childElementCount ? messages : details;
+      destination.scrollIntoView({ block: 'start' });
+    }
   });
   memoOpen.addEventListener('click', () => {
     element('workout-calendar-memo-date').textContent = dateFormat.format(new Date(selected));
