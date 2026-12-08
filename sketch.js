@@ -2371,15 +2371,33 @@ function drawCharacter(x, y, celebrating = false, role = window.moveusCloud?.pla
 // ------------------------------------------------------------
 // 기존 버튼 + 미션 키보드/터치 버튼 연결
 // ------------------------------------------------------------
-const BACKGROUND_MUSIC_MUTED = true;
 const BACKGROUND_MUSIC_GAIN = 0.15;
 let backgroundMusicContext = null;
 
-function startBackgroundMusic() {
+function connectBackgroundMusic() {
   const music = document.getElementById('background-music');
-  music.muted = BACKGROUND_MUSIC_MUTED;
-  if (music.muted) return;
-  if (!music.hasAttribute('src')) music.src = music.dataset.src;
+  const toggle = document.getElementById('music-toggle');
+  let enabled = true;
+  const updateButton = () => {
+    const playing = !music.paused && !music.error;
+    toggle.setAttribute('aria-pressed', String(playing));
+    toggle.textContent = playing ? '브금 켬' : '브금 끔';
+  };
+
+  for (const event of ['play', 'pause', 'error']) music.addEventListener(event, updateButton);
+  toggle.addEventListener('click', () => {
+    enabled = music.paused;
+    if (enabled) startBackgroundMusic(music);
+    else music.pause();
+    updateButton();
+  });
+  document.getElementById('family-logout').addEventListener('click', () => music.pause());
+  return () => {
+    if (enabled && music.paused) startBackgroundMusic(music);
+  };
+}
+
+function startBackgroundMusic(music) {
   const AudioContext = window.AudioContext ?? window.webkitAudioContext;
   if (!backgroundMusicContext && AudioContext) {
     let context;
@@ -2400,7 +2418,9 @@ function startBackgroundMusic() {
   } else {
     music.volume = BACKGROUND_MUSIC_GAIN;
   }
-  music.play().catch(error => console.warn('[MOVE:US] 배경음악 재생:', error));
+  music.play().catch(error => {
+    if (error.name !== 'AbortError') console.warn('[MOVE:US] 배경음악 재생:', error);
+  });
 }
 
 function closeMapChat(restoreFocus = true) {
@@ -2512,13 +2532,11 @@ function connectMapNoteComposer() {
 
 function connectButtons() {
   connectMapNoteComposer();
+  const playMusicIfEnabled = connectBackgroundMusic();
   document.getElementById('moveus-rest-skip').addEventListener('click', skipTimedRest);
   document.getElementById('play-button').addEventListener('click', () => {
-    startBackgroundMusic();
+    playMusicIfEnabled();
     openMap();
-  });
-  document.getElementById('family-logout').addEventListener('click', () => {
-    document.getElementById('background-music').pause();
   });
   document.getElementById('clear-next-button').addEventListener('click', () =>
     enterStage(canEnterStage(completedThrough + 1) ? completedThrough + 1 : currentStage));
@@ -2544,7 +2562,7 @@ function connectButtons() {
       event.preventDefault();
       if (!event.repeat) setMapWeek(mapWeek + (event.code === 'ArrowRight' ? 1 : -1), true);
     }
-    if (event.code === 'Space' && screenMode === 'game') {
+    if (event.code === 'Space' && screenMode === 'game' && event.target?.id !== 'music-toggle') {
       event.preventDefault();
       if (!event.repeat) onActionDown();
     }
@@ -2554,7 +2572,7 @@ function connectButtons() {
     }
   });
   window.addEventListener('keyup', event => {
-    if (event.code === 'Space' && screenMode === 'game') {
+    if (event.code === 'Space' && screenMode === 'game' && event.target?.id !== 'music-toggle') {
       event.preventDefault();
       onActionUp();
     }

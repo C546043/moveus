@@ -175,11 +175,15 @@ select:focus-visible {
 .overlay-screen button {
   pointer-events: auto;
 }
-.corner-button {
+.corner-controls {
   position: absolute;
   top: max(16px, env(safe-area-inset-top));
   right: max(16px, env(safe-area-inset-right));
   z-index: 50;
+  display: flex;
+  gap: 8px;
+}
+.corner-button {
   border: 2px solid #26404f;
   background: #f8f3df;
   box-shadow: 3px 3px 0 #26404f;
@@ -187,7 +191,9 @@ select:focus-visible {
   padding: 8px 11px;
   font-size: 11px;
   font-weight: 900;
+  white-space: nowrap;
 }
+.corner-button[aria-pressed="true"],
 .corner-button:hover {
   background: #f1c76e;
 }
@@ -284,6 +290,12 @@ select:focus-visible {
 }
 
 @media (max-width: 650px) {
+  .corner-controls {
+    top: max(8px, env(safe-area-inset-top));
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 6px;
+  }
   .corner-button {
     padding: 6px 8px;
     font-size: 9px;
@@ -930,9 +942,13 @@ select:focus-visible {
   color: var(--ink);
   padding: calc(58px + env(safe-area-inset-top)) clamp(5px, 1vw, 14px) max(9px, env(safe-area-inset-bottom));
 }
-.game-split .corner-button {
+.game-split .corner-controls {
   right: max(5px, env(safe-area-inset-right));
-  max-width: calc(25% - 10px);
+}
+@media (max-width: 650px) {
+  .squat-video-box {
+    margin-top: 18px;
+  }
 }
 .squat-video-box {
   flex: 0 0 auto;
@@ -1315,10 +1331,10 @@ select:focus-visible {
 .calendar-toggle[aria-expanded="true"] .calendar-icon {
   background: var(--yellow);
 }
-#game-root > :is(#game-container, .screen, .family-controls, #family-progress, .corner-button) {
+#game-root > :is(#game-container, .screen, .family-controls, #family-progress, .corner-controls) {
   transition: translate 320ms ease;
 }
-#game-root.calendar-open > :is(#game-container, .screen, .family-controls, #family-progress, .corner-button) {
+#game-root.calendar-open > :is(#game-container, .screen, .family-controls, #family-progress, .corner-controls) {
   translate: 100vw 0;
 }
 .calendar-panel {
@@ -2021,7 +2037,7 @@ select:focus-visible {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #game-root > :is(#game-container, .screen, .family-controls, #family-progress, .corner-button),
+  #game-root > :is(#game-container, .screen, .family-controls, #family-progress, .corner-controls),
   .calendar-panel {
     transition: none;
   }

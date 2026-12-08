@@ -7,26 +7,25 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <title>MOVE:US | Pixel Workout Adventure</title>
-    <link rel="stylesheet" href="style.css?v=20261207-calendar" />
+    <link rel="stylesheet" href="style.css?v=20261208-bgm" />
     <!-- 11단계: 주간 길 3종 순환 + 실제 운동 이름 표시. -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
     <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
   </head>
   <body>
-    <audio id="background-music" data-src="assets/wood-chapter-whispers-of-the-grove.mp3" preload="none" loop muted></audio>
+    <audio id="background-music" src="assets/wood-chapter-whispers-of-the-grove.mp3" preload="none" loop></audio>
     <main id="game-root" aria-label="MOVE:US 게임">
       <!-- 픽셀 게임: 브라우저 창 전체를 차지합니다. -->
       <div id="game-container"></div>
 
-      <!-- 화면 오른쪽 위: 선택하면 진짜 브라우저 전체 화면 모드로 전환합니다. -->
-      <button
-        type="button"
-        id="fullscreen-button"
-        class="corner-button"
-        title="브라우저 전체 화면 전환"
-      >
-        ⛶ FULLSCREEN
-      </button>
+      <div class="corner-controls">
+        <button type="button" id="music-toggle" class="corner-button" aria-label="브금" aria-pressed="false">
+          브금 끔
+        </button>
+        <button type="button" id="fullscreen-button" class="corner-button" title="브라우저 전체 화면 전환">
+          ⛶ FULLSCREEN
+        </button>
+      </div>
 
       <!-- STEP 15: 두 사람용 로그인 및 상대방 진행도 -->
       <div class="family-controls">
@@ -580,7 +579,7 @@
     <script src="pedal-boat.js?v=20261207-calendar"></script>
     <script src="title-scenery.js"></script>
     <script src="character-sprites.js"></script>
-    <script src="sketch.js?v=20261207-calendar"></script>
+    <script src="sketch.js?v=20261208-bgm"></script>
     <script src="workout-calendar.js?v=20261207-calendar"></script>
     <script src="pose-tracking.js"></script>
     <script src="squat-tracker.js"></script>
