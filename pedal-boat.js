@@ -29,7 +29,10 @@ function pedalSetProgress() {
   const { reps, sets } = workout.boat;
   const setComplete = ['boatCoast', 'pedalRest', 'boatLand', 'boatExit'].includes(gamePhase);
   const set = Math.min(sets, Math.floor(Math.max(0, pedalReps - (setComplete ? 1 : 0)) / reps) + 1);
-  return { set, reps: pedalReps - (set - 1) * reps };
+  const setReps = pedalReps - (set - 1) * reps;
+  const repsPerLeg = reps / 2;
+  const rightLeg = setReps < repsPerLeg;
+  return { set, rightLeg, legReps: rightLeg ? setReps : setReps - repsPerLeg, repsPerLeg };
 }
 
 function pedalTargetX() {

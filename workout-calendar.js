@@ -127,7 +127,14 @@ const workoutCalendar = (() => {
   function pairedMonthRecords(firstDate) {
     const mine = monthRecords(firstDate, { ...ownStageHistory, completedThrough }, true);
     const partner = monthRecords(firstDate, partnerHistory);
-    return mine.map((record, index) => ({ ...record, partner: partner[index] }));
+    const role = window.moveusCloud?.playerRole();
+    const partnerMemos = new Map((window.moveusCloud?.calendarShares() ?? [])
+      .filter(share => role && share.role !== role)
+      .map(share => [share.date, share.text]));
+    return mine.map((record, index) => ({
+      ...record,
+      partner: { ...partner[index], memo: partnerMemos.get(record.date) ?? '' }
+    }));
   }
 
   function textElement(tag, className, text) {
@@ -442,7 +449,8 @@ const workoutCalendar = (() => {
     const month = first.toISOString().slice(0, 7);
     const today = todayInGame();
     const latestRecord = pairedMonthRecords(first).reverse().find(record =>
-      (showSelf.checked && (record.active || record.memo)) || (showPartner.checked && record.partner.active));
+      (showSelf.checked && (record.active || record.memo)) ||
+      (showPartner.checked && (record.partner.active || record.partner.memo)));
     selected = today.startsWith(month) ? today : latestRecord?.date ?? `${month}-01`;
     refresh();
   }
@@ -558,7 +566,7 @@ const workoutCalendar = (() => {
     const key = selected && memoKey(selected);
     if (key && (!event.key || event.key.startsWith(key.slice(0, -10)))) refresh();
   });
-  document.addEventListener('moveus-social-change', renderSharedNotes);
+  document.addEventListener('moveus-social-change', refresh);
 
   updateIconDate();
   return { close, isOpen, refresh, updateIconDate, setPartnerProgress, resetDemoNotes: () => demoNotes.clear() };

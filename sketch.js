@@ -62,6 +62,7 @@ const EXERCISE_GUIDES = {
   cook: { label: '월 엔젤 자세 가이드, 팔을 내린 W 자세와 올린 Y 자세', frames: ['wallangel1.png', 'wallangel2.png'] }
 };
 let currentExerciseGuide = null;
+let exerciseGuideMirrored = false;
 const DEMO_DAY_LIMIT = 3;
 const WORKOUT_SAVE_VERSION = 11;
 const EXERCISE_NAMES = {
@@ -1465,7 +1466,7 @@ function updateRestClock() {
     : gamePhase === 'climbRest'
       ? ['좌우 1세트 완료', `${duration}초 뒤 오른쪽 다리 ${workout.climb.reps}회부터 2세트를 시작해요.`]
       : gamePhase === 'pedalRest'
-        ? [`페달 보트 ${pedalSetProgress().set}세트 완료`, `${duration}초 뒤 ${workout.boat.reps}회를 이어서 진행해요.`]
+        ? [`페달 보트 ${pedalSetProgress().set}세트 완료`, `${duration}초 뒤 오른다리 ${pedalSetProgress().repsPerLeg}회부터 시작해요.`]
         : [`${cookSet}세트 완료`, `${duration}초 뒤 ${cookSet + 1}세트를 자동으로 시작해요.`];
   document.getElementById('moveus-rest-title').textContent = title;
   document.getElementById('moveus-rest-description').textContent = description;
@@ -1704,7 +1705,6 @@ function updateGame() {
     playerX = min(LADDER_XS[0] - 15, playerX + 1000 * dt);
     if (playerX >= LADDER_XS[0] - 15) {
       gamePhase = 'climb';
-      setBanner(`오른쪽 다리 1세트 · ${workout.climb.reps}회 시작!`, false, 2.6);
       saveProgress();
     }
   } else if (gamePhase === 'climb') {
@@ -1724,8 +1724,6 @@ function updateGame() {
             beginTimedRest('climbRest');
           } else {
             gamePhase = 'ladderWalk';
-            const nextSide=climbSection%2===0?'왼쪽':'오른쪽';
-            setBanner(`다음은 ${nextSide} 다리 ${workout.climb.reps}회`, false, 2.2);
           }
         }
         saveProgress();
@@ -1739,7 +1737,6 @@ function updateGame() {
       climbSection++;
       ladderStep = 0;
       gamePhase = 'climb';
-      setBanner(`${climbSection % 2 === 0 ? '오른쪽' : '왼쪽'} 다리 ${Math.floor(climbSection / 2) + 1}세트 · ${workout.climb.reps}회`, false, 2.0);
       saveProgress();
     }
   } else if (gamePhase === 'climbExit') {
@@ -1861,9 +1858,15 @@ function updateExerciseCameraError() {
   }
 }
 
+function climbGuideSection() {
+  const movingToNextLeg = gamePhase === 'ladderWalk' || gamePhase === 'climbRest';
+  return climbSection + Number(movingToNextLeg);
+}
+
 function updateMissionHud() {
   if (screenMode !== 'game') return;
   let title, count, progress, setLabel;
+  let hintText = '';
   const mission = activeMission();
   const missions = ['jump', ...middleMissions, 'cook'];
   const day = workout === DEMO_WORKOUT ? '시연' : `DAY ${currentStage}`;
@@ -1878,9 +1881,12 @@ function updateMissionHud() {
   } else if (mission === 'boat') {
     const set = pedalSetProgress();
     title = '싱글 레그 밸런스로 페달을 밟자!';
-    count = `${set.reps} / ${workout.boat.reps}회`;
+    count = `${set.legReps} / ${set.repsPerLeg}회 · 전체 ${pedalReps} / ${workout.boat.total}`;
     progress = gamePhase === 'boatLand' || gamePhase === 'boatExit' ? 100 : 100 * pedalReps / workout.boat.total;
     setLabel = `${set.set} / ${workout.boat.sets} SET`;
+    if (gamePhase === 'boatApproach' || gamePhase === 'boatBoard' || gamePhase === 'pedal') {
+      hintText = set.rightLeg ? '오른다리 차례' : '왼다리 차례';
+    }
   } else if (mission === 'wall') {
     const { reps, sets, total } = workout.wall;
     const set = Math.min(sets, Math.floor((wallCount - (gamePhase === 'wallRest' ? 1 : 0)) / reps) + 1);
@@ -1889,11 +1895,12 @@ function updateMissionHud() {
     progress = 100 * wallCount / total;
     setLabel = `${set} / ${sets} SET`;
   } else if (mission === 'climb') {
+    const section = climbGuideSection();
     title = '다리를 옆으로 들어 사다리를 오르자!';
     count = `${Math.min(ladderStep,workout.climb.reps)} / ${workout.climb.reps}회 · 전체 ${ladderCount} / ${workout.climb.total}`;
-    const side=climbSection%2===0 ? '오른쪽':'왼쪽';
     progress = 100 * ladderCount / workout.climb.total;
-    setLabel = `${Math.floor(climbSection / 2) + 1} / ${workout.climb.sets} SET · ${side}`;
+    setLabel = `${Math.floor(section / 2) + 1} / ${workout.climb.sets} SET`;
+    if (gamePhase !== 'climbExit') hintText = section % 2 === 0 ? '오른다리 차례' : '왼다리 차례';
   } else {
     const cookingTitles = ['월 엔젤로 모닥불을 피우자!', '월 엔젤로 재료를 썰자!', '월 엔젤로 솥을 젓자!'];
     title = gamePhase === 'cleared' && skippedMissions.has('cook') ? '오늘의 운동을 마쳤어요.'
@@ -1907,7 +1914,9 @@ function updateMissionHud() {
   document.getElementById('hud-count').textContent = count;
   document.getElementById('hud-set').textContent = setLabel;
   document.getElementById('skip-mission-button').classList.toggle('hidden', gamePhase === 'cleared' || gamePhase === 'cookDone');
-  document.getElementById('hud-pedal-hint').classList.toggle('hidden', gamePhase !== 'boatBoard' && gamePhase !== 'pedal');
+  const hint = document.getElementById('hud-exercise-hint');
+  if (hint.textContent !== hintText) hint.textContent = hintText;
+  hint.classList.toggle('hidden', !hintText);
   document.getElementById('progress-fill').style.width = `${progress}%`;
   document.getElementById('progress-track').setAttribute('aria-valuenow', String(Math.round(progress)));
 }
@@ -1919,17 +1928,22 @@ function updateExerciseGuide() {
   const guide = screenMode === 'game' && !REST_PHASES.has(gamePhase) &&
       gamePhase !== 'cookDone' && gamePhase !== 'cleared'
     ? EXERCISE_GUIDES[activeMission()] ?? null : null;
-  if (guide === currentExerciseGuide) return;
+  const mirrored = guide === EXERCISE_GUIDES.climb && climbGuideSection() % 2 === 0;
+  const changedGuide = guide !== currentExerciseGuide;
+  if (!changedGuide && mirrored === exerciseGuideMirrored) return;
   currentExerciseGuide = guide;
-
+  exerciseGuideMirrored = mirrored;
   const panel = document.getElementById('exercise-guide');
+  panel.classList.toggle('exercise-guide-mirrored', mirrored);
+  if (guide) panel.setAttribute('aria-label', guide === EXERCISE_GUIDES.climb
+    ? `${guide.label}, ${mirrored ? '오른다리' : '왼다리'}` : guide.label);
+  if (!changedGuide) return;
   panel.classList.add('hidden');
   if (!guide) {
     panel.replaceChildren();
     return;
   }
 
-  panel.setAttribute('aria-label', guide.label);
   const frames = guide.frames.map(file => {
     const image = new Image();
     image.alt = '';

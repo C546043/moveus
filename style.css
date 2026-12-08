@@ -418,6 +418,9 @@ select:focus-visible {
   object-fit: contain;
   animation: exercise-guide-frame 1.6s steps(1, end) infinite;
 }
+.exercise-guide-mirrored img {
+  transform: scaleX(-1);
+}
 .exercise-guide img + img {
   animation-delay: -0.8s;
 }
@@ -450,7 +453,7 @@ select:focus-visible {
   font-size: 13px;
   font-weight: 900;
 }
-.pedal-hint {
+.exercise-hint {
   display: block;
   width: fit-content;
   margin: 0 0 8px;

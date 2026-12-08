@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <title>MOVE:US | Pixel Workout Adventure</title>
-    <link rel="stylesheet" href="style.css?v=20261209-wall-hud" />
+    <link rel="stylesheet" href="style.css?v=20261209-leg-guides" />
     <!-- 11단계: 주간 길 3종 순환 + 실제 운동 이름 표시. -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
     <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
@@ -295,7 +295,7 @@
               <strong id="hud-title">스쿼트로 장애물을 뛰어넘자!</strong
               ><span id="hud-count">0 / 10</span>
             </div>
-            <strong id="hud-pedal-hint" class="pedal-hint hidden">한쪽 다리를 폈다가 기본 자세로 돌아오세요.</strong>
+            <strong id="hud-exercise-hint" class="exercise-hint hidden"></strong>
             <div
               class="progress-track"
               role="progressbar"
@@ -470,7 +470,7 @@
             기록이 초기화됩니다. 카메라는 스쿼트, 무릎 대고 푸시업, 스탠딩 힙
             어브덕션, 싱글 레그 밸런스, 월 엔젤을 인식합니다.
             정식 모드에서는 스쿼트 20회 × 2세트, 힙 어브덕션 한쪽당 15회 × 2세트,
-            싱글 레그 밸런스 양쪽 합쳐 20회 × 2세트, 무릎 푸시업 10회 × 2세트,
+            싱글 레그 밸런스 오른다리 10회 → 왼다리 10회 × 2세트, 무릎 푸시업 10회 × 2세트,
             월 엔젤 10회 × 3세트를 진행해요. 시연에서는 종목마다 3회씩 한 세트를 진행해요.
             힙 어브덕션은 한쪽당 3회, 싱글 레그 밸런스는 양쪽 합쳐 6회예요.
           </p>
@@ -576,11 +576,11 @@
     </main>
 
     <!-- 이전 배포의 파일이 브라우저에 남아 있어도 현재 버전을 함께 불러옵니다. -->
-    <script src="pedal-boat.js?v=20261207-calendar"></script>
+    <script src="pedal-boat.js?v=20261209-leg-guides"></script>
     <script src="title-scenery.js"></script>
     <script src="character-sprites.js"></script>
-    <script src="sketch.js?v=20261209-wall-hud"></script>
-    <script src="workout-calendar.js?v=20261207-calendar"></script>
+    <script src="sketch.js?v=20261209-leg-guides"></script>
+    <script src="workout-calendar.js?v=20261209-shared-memo"></script>
     <script src="pose-tracking.js"></script>
     <script src="squat-tracker.js"></script>
     <script src="pushup-tracker.js"></script>
