@@ -197,6 +197,39 @@ select:focus-visible {
 .corner-button:hover {
   background: #f1c76e;
 }
+#music-toggle {
+  display: grid;
+  place-items: center;
+}
+.music-icon {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.music-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  clip-path: polygon(
+    50% 0, 75% 0, 75% 12.5%, 87.5% 12.5%, 87.5% 25%, 100% 25%,
+    100% 50%, 87.5% 50%, 87.5% 37.5%, 75% 37.5%, 75% 25%, 62.5% 25%,
+    62.5% 87.5%, 50% 87.5%, 50% 100%, 12.5% 100%, 12.5% 87.5%, 0 87.5%,
+    0 75%, 12.5% 75%, 12.5% 62.5%, 50% 62.5%
+  );
+}
+#music-toggle[aria-pressed="false"] .music-icon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  background: #a6463a;
+  box-shadow: 2px 2px, 4px 4px, 6px 6px, 8px 8px, 10px 10px, 12px 12px;
+  color: #a6463a;
+}
 .map-bottom-ui,
 .game-bottom-ui {
   position: absolute;

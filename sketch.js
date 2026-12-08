@@ -2381,7 +2381,7 @@ function connectBackgroundMusic() {
   const updateButton = () => {
     const playing = !music.paused && !music.error;
     toggle.setAttribute('aria-pressed', String(playing));
-    toggle.textContent = playing ? '브금 켬' : '브금 끔';
+    toggle.title = playing ? '배경음악 끄기' : '배경음악 켜기';
   };
 
   for (const event of ['play', 'pause', 'error']) music.addEventListener(event, updateButton);
