@@ -113,17 +113,6 @@ function wallAngelPose(pose, video) {
   return arms[0] === arms[1] ? arms[0] : 'transition';
 }
 
-function wallAngelHint() {
-  const run = bodyExerciseRun;
-  if (!squatCameraActive || gamePaused || !run || run.exercise !== WALL_ANGEL) {
-    return '양팔을 W → Y → W로 움직이세요.';
-  }
-  if (!run.armsVisible) return '양쪽 어깨·팔꿈치·손목이 화면에 보이게 해 주세요.';
-  if (run.phase === 'lifted') return 'Y 인식 · 양팔을 W로 내리세요.';
-  if (run.phase === 'ready') return 'W 인식 · 양팔을 Y로 올리세요.';
-  return '팔꿈치를 굽혀 양팔로 W를 만드세요.';
-}
-
 async function classifyBodyExercise(run, state, inputs) {
   bodyExerciseClassificationPending = true;
   try {
@@ -168,7 +157,7 @@ function updateBodyExerciseTracker() {
     bodyExerciseRun = {
       exercise, segment: climbing ? climbSection : cookSet, cameraGeneration: squatGeneration,
       expected, phase: 'base', candidate: null, hits: 0, repPending: false,
-      lastPose: null, lastValidAt: now, nextClassifyAt: 0, armsVisible: false
+      lastPose: null, lastValidAt: now, nextClassifyAt: 0
     };
   }
   const run = bodyExerciseRun;
@@ -180,16 +169,13 @@ function updateBodyExerciseTracker() {
   }
 
   const pose = squatPoses[0];
-  if (!pose) {
-    run.armsVisible = false;
-    acceptBodyExerciseLabel(run, null);
-  } else if (pose !== run.lastPose && (!climbing || !bodyExerciseClassificationPending) && now >= run.nextClassifyAt) {
+  if (!pose) acceptBodyExerciseLabel(run, null);
+  else if (pose !== run.lastPose && (!climbing || !bodyExerciseClassificationPending) && now >= run.nextClassifyAt) {
     run.lastPose = pose;
     run.nextClassifyAt = now + BODY_EXERCISE_INTERVAL_MS;
     if (!climbing) {
       const wallPose = wallAngelPose(pose, squatVideo?.elt);
-      run.armsVisible = wallPose !== null;
-      if (run.armsVisible) run.lastValidAt = now;
+      if (wallPose !== null) run.lastValidAt = now;
       acceptBodyExerciseLabel(run, wallPose === 'transition' ? null : wallPose);
       return;
     }

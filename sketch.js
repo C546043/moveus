@@ -1907,11 +1907,7 @@ function updateMissionHud() {
   document.getElementById('hud-count').textContent = count;
   document.getElementById('hud-set').textContent = setLabel;
   document.getElementById('skip-mission-button').classList.toggle('hidden', gamePhase === 'cleared' || gamePhase === 'cookDone');
-  const hint = document.getElementById('hud-exercise-hint');
-  const hintText = gamePhase === 'cook' ? wallAngelHint() : gamePhase === 'boatBoard' || gamePhase === 'pedal'
-    ? '한쪽 다리를 폈다가 기본 자세로 돌아오세요.' : '';
-  if (hint.textContent !== hintText) hint.textContent = hintText;
-  hint.classList.toggle('hidden', !hintText);
+  document.getElementById('hud-pedal-hint').classList.toggle('hidden', gamePhase !== 'boatBoard' && gamePhase !== 'pedal');
   document.getElementById('progress-fill').style.width = `${progress}%`;
   document.getElementById('progress-track').setAttribute('aria-valuenow', String(Math.round(progress)));
 }
