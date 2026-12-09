@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <title>MOVE:US | Pixel Workout Adventure</title>
-    <link rel="stylesheet" href="style.css?v=20261209-calendar-layout" />
+    <link rel="stylesheet" href="style.css?v=20261209-calendar-compact" />
     <!-- 11단계: 주간 길 3종 순환 + 실제 운동 이름 표시. -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
     <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
@@ -88,32 +88,31 @@
             </div>
             <div id="workout-calendar-days" class="calendar-days" aria-label="운동 날짜"></div>
           </div>
-          <aside class="calendar-sidebar" aria-label="공유 글과 운동 기록">
-            <section id="workout-calendar-messages" class="calendar-messages" aria-labelledby="workout-calendar-messages-title">
-              <h3 id="workout-calendar-messages-title">공유한 글</h3>
-              <div id="workout-calendar-shares" class="calendar-shares" tabindex="0" aria-label="선택한 날짜의 공유 글과 댓글"></div>
-              <p class="calendar-empty calendar-messages-empty">이 날짜에 공유한 글이 없어요.</p>
+          <aside class="calendar-details" tabindex="0" aria-label="운동 기록과 메모">
+            <section class="calendar-month-totals" aria-labelledby="workout-calendar-month-totals-title">
+              <h3 id="workout-calendar-month-totals-title">이 달의 누적 기록</h3>
+              <table class="calendar-month-people" aria-labelledby="workout-calendar-month-totals-title">
+                <thead>
+                  <tr><td></td><th scope="col">운동한 날</th><th scope="col">운동 횟수</th><th scope="col">DAY 완료</th></tr>
+                </thead>
+                <tbody id="workout-calendar-month-totals"></tbody>
+              </table>
             </section>
-            <div class="calendar-details" tabindex="0" aria-label="운동 기록과 메모">
-              <section class="calendar-month-totals" aria-labelledby="workout-calendar-month-totals-title">
-                <h3 id="workout-calendar-month-totals-title">이 달의 누적 기록</h3>
-                <div id="workout-calendar-month-totals" class="calendar-month-people"></div>
-              </section>
-              <section id="workout-calendar-details" class="calendar-summary" aria-labelledby="workout-calendar-date">
-                <div class="calendar-summary-heading" aria-live="polite">
-                  <h3 id="workout-calendar-date"></h3>
+            <section id="workout-calendar-details" class="calendar-summary" aria-labelledby="workout-calendar-date">
+              <div class="calendar-summary-heading" aria-live="polite">
+                <h3 id="workout-calendar-date"></h3>
+              </div>
+              <div id="workout-calendar-daily-logs" class="calendar-daily-logs"></div>
+              <div class="calendar-memo">
+                <div class="calendar-share-actions">
+                  <button id="workout-calendar-memo-open" class="calendar-button calendar-memo-open" type="button">＋ 나에게 글 남기기</button>
+                  <button id="workout-calendar-share" class="calendar-button" type="button" disabled>상대방에게 공유</button>
                 </div>
-                <div id="workout-calendar-daily-logs" class="calendar-daily-logs"></div>
-                <div class="calendar-memo">
-                  <div class="calendar-share-actions">
-                    <button id="workout-calendar-memo-open" class="calendar-button calendar-memo-open" type="button">＋ 나에게 글 남기기</button>
-                    <button id="workout-calendar-share" class="calendar-button" type="button" disabled>상대방에게 공유</button>
-                  </div>
-                  <p id="workout-calendar-memo-preview" class="calendar-memo-preview"></p>
-                  <p id="workout-calendar-share-status" class="calendar-empty" role="status"></p>
-                </div>
-              </section>
-            </div>
+                <p id="workout-calendar-memo-preview" class="calendar-memo-preview"></p>
+                <p id="workout-calendar-share-status" class="calendar-empty" role="status"></p>
+              </div>
+              <div id="workout-calendar-shares" class="calendar-shares"></div>
+            </section>
           </aside>
         </div>
         <dialog id="workout-calendar-memo" class="calendar-memo-dialog" aria-labelledby="workout-calendar-memo-title">
@@ -586,7 +585,7 @@
     <script src="title-scenery.js"></script>
     <script src="character-sprites.js"></script>
     <script src="sketch.js?v=20261209-leg-guides"></script>
-    <script src="workout-calendar.js?v=20261209-calendar-layout"></script>
+    <script src="workout-calendar.js?v=20261209-calendar-compact"></script>
     <script src="pose-tracking.js"></script>
     <script src="squat-tracker.js"></script>
     <script src="pushup-tracker.js"></script>

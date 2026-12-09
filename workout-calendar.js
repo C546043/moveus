@@ -10,8 +10,8 @@ const workoutCalendar = (() => {
   const board = days.closest('.calendar-board');
   const showSelf = element('workout-calendar-show-self');
   const showPartner = element('workout-calendar-show-partner');
-  const details = element('workout-calendar-details');
-  const messages = element('workout-calendar-messages');
+  const summary = element('workout-calendar-details');
+  const details = summary.closest('.calendar-details');
   const memoOpen = element('workout-calendar-memo-open');
   const memoSection = memoOpen.closest('.calendar-memo');
   const memoDialog = element('workout-calendar-memo');
@@ -390,7 +390,7 @@ const workoutCalendar = (() => {
     if (focusedShare) commentDrafts.set(focusedShare, active.value);
     sharesPanel.replaceChildren(...shares.map(share => renderSharedNote(share, role, partnerName)));
     if (renderedShareDate !== selected) {
-      sharesPanel.scrollTop = 0;
+      details.scrollTop = 0;
       renderedShareDate = selected;
     }
     if (focusedShare) {
@@ -435,18 +435,17 @@ const workoutCalendar = (() => {
   }
 
   function renderMonthTotals(records, person, side) {
-    const group = textElement('section', `calendar-month-person calendar-log-${side}`, '');
-    const list = document.createElement('dl');
+    const row = textElement('tr', `calendar-month-person calendar-log-${side}`, '');
+    const name = textElement('th', '', person);
+    name.scope = 'row';
     const activeDays = records.filter(record => record.active).length;
     const workouts = records.reduce((total, record) => total + Math.max(record.clears, Number(record.reps > 0)), 0);
     const clears = records.reduce((total, record) => total + record.clears, 0);
-    for (const [label, count, unit] of [['운동한 날', activeDays, '일'], ['운동 횟수', workouts, '회'], ['DAY 완료', clears, '회']]) {
-      const stat = document.createElement('div');
-      stat.append(textElement('dt', '', label), textElement('dd', '', `${numberFormat.format(count)}${unit}`));
-      list.append(stat);
-    }
-    group.append(textElement('h4', '', person), list);
-    return group;
+    row.append(name,
+      textElement('td', '', `${numberFormat.format(activeDays)}일`),
+      textElement('td', '', `${numberFormat.format(workouts)}회`),
+      textElement('td', '', `${numberFormat.format(clears)}회`));
+    return row;
   }
 
   function changeMonth(step) {
@@ -529,8 +528,7 @@ const workoutCalendar = (() => {
     selected = cell.dataset.date;
     refresh();
     if (matchMedia('(max-width: 820px)').matches) {
-      const destination = sharesPanel.childElementCount ? messages : details;
-      destination.scrollIntoView({ block: 'start' });
+      summary.scrollIntoView({ block: 'start' });
     }
   });
   memoOpen.addEventListener('click', () => {

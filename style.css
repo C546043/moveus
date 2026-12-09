@@ -1440,15 +1440,14 @@ select:focus-visible {
 .calendar-workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 33%);
+  grid-template-columns: minmax(0, 1fr) minmax(308px, 35%);
   align-items: start;
   gap: clamp(16px, 2vw, 30px);
   padding: 22px max(28px, env(safe-area-inset-right)) max(25px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
 }
 .calendar-board,
 .calendar-month-totals,
-.calendar-summary,
-.calendar-messages {
+.calendar-summary {
   min-width: 0;
   border: 3px solid var(--ink);
   box-shadow: 4px 4px #425947;
@@ -1515,7 +1514,6 @@ select:focus-visible {
 .calendar-month h3,
 .calendar-month-totals h3,
 .calendar-summary h3,
-.calendar-messages h3,
 .calendar-memo-dialog h3 {
   margin: 0;
   font-weight: 900;
@@ -1706,7 +1704,6 @@ select:focus-visible {
     display: none;
   }
 }
-.calendar-sidebar,
 .calendar-details {
   display: grid;
   align-content: start;
@@ -1714,12 +1711,10 @@ select:focus-visible {
   gap: 12px;
 }
 .calendar-month-totals,
-.calendar-summary,
-.calendar-messages {
+.calendar-summary {
   padding: clamp(12px, 1.4vw, 20px);
 }
-.calendar-summary,
-.calendar-messages {
+.calendar-summary {
   scroll-margin-top: 92px;
 }
 .calendar-month-totals {
@@ -1727,55 +1722,35 @@ select:focus-visible {
 }
 .calendar-month-totals h3,
 .calendar-summary h3,
-.calendar-messages h3,
 .calendar-memo-dialog h3 {
   font-size: clamp(15px, 1.4vw, 20px);
 }
-.calendar-month-totals dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-  margin: 12px 0 0;
-}
-.calendar-month-totals dl > div {
-  padding: 8px 4px;
-  border-top: 2px solid #64805a;
-  background: #f6f6e5;
+.calendar-month-people {
+  width: 100%;
+  margin-top: 5px;
+  border-collapse: collapse;
   text-align: center;
 }
-.calendar-month-totals dt {
-  font-size: 11px;
-  white-space: nowrap;
+.calendar-month-people th,
+.calendar-month-people td {
+  padding: 3px 5px;
+  border-bottom: 1px solid #a6b990;
+  line-height: 1.2;
 }
-.calendar-month-totals dd {
-  margin: 5px 0 0;
-  font-weight: 900;
-  font-size: clamp(14px, 1.4vw, 19px);
-  overflow-wrap: anywhere;
-}
-.calendar-month-people {
-  display: grid;
-  gap: 9px;
-  margin-top: 10px;
+.calendar-month-people thead {
+  font-size: 12px;
 }
 .calendar-month-person {
-  padding: 7px;
-  border: 1px solid #a6b990;
   background: #eff3e4;
+  font-size: 14px;
+  font-weight: 900;
 }
 .calendar-month-person.calendar-log-partner {
-  border-color: #a3bfbf;
   background: #e9f2f0;
 }
-.calendar-month-person h4 {
-  margin: 0;
-  font-size: 13px;
-}
-.calendar-month-person dl {
-  margin-top: 6px;
-}
-.calendar-month-person.calendar-log-partner dl > div {
-  border-top-color: #638890;
+.calendar-month-person th {
+  width: 20%;
+  text-align: left;
 }
 .calendar-summary-heading {
   display: flex;
@@ -1880,24 +1855,8 @@ select:focus-visible {
 }
 .calendar-shares {
   display: grid;
-  align-content: start;
   gap: 10px;
-}
-.calendar-messages {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: 10px;
-}
-.calendar-messages h3 {
-  padding-bottom: 9px;
-  border-bottom: 2px solid var(--ink);
-}
-.calendar-messages-empty {
-  margin: 0;
-}
-.calendar-shares:not(:empty) + .calendar-messages-empty {
-  display: none;
+  margin-top: 12px;
 }
 .calendar-shared-note {
   min-width: 0;
@@ -2073,51 +2032,72 @@ select:focus-visible {
   .calendar-days {
     grid-template-rows: repeat(var(--calendar-weeks, 5), minmax(0, 1fr));
   }
-  .calendar-sidebar {
-    min-height: 0;
-    grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
-    align-content: stretch;
-  }
-  .calendar-sidebar:has(.calendar-shares:empty) {
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .calendar-details,
-  .calendar-shares {
+  .calendar-details {
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
-  }
-  .calendar-details {
+    gap: 9px;
     padding: 0 5px 5px 0;
   }
-  .calendar-month-totals {
-    padding-block: 12px;
+  .calendar-month-totals,
+  .calendar-summary {
+    padding: 9px 13px;
   }
-  .calendar-month-people {
+  .calendar-month-totals h3,
+  .calendar-summary h3 {
+    line-height: 1.2;
+  }
+  .calendar-month-people th,
+  .calendar-month-people td {
+    padding-block: 2px;
+  }
+  .calendar-summary-heading {
+    padding-bottom: 5px;
+  }
+  .calendar-daily-logs {
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 6px;
   }
-  .calendar-month-person {
-    padding: 5px;
+  .calendar-person-log {
+    padding-block: 5px;
   }
-  .calendar-month-totals dl > div {
+  .calendar-person-log:has(> .calendar-empty) {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .calendar-person-log .calendar-empty {
+    margin-top: 0;
+  }
+  .calendar-exercises,
+  .calendar-clears {
+    gap: 2px;
+    margin-top: 5px;
+    line-height: 1.3;
+  }
+  .calendar-exercises li {
+    padding-block: 0;
+  }
+  .calendar-clears li {
     padding-block: 4px;
   }
-  .calendar-month-totals dd {
-    margin-top: 2px;
+  .calendar-memo {
+    margin-top: 6px;
+    padding-top: 6px;
   }
   .calendar-shares {
-    padding: 2px;
+    margin-top: 8px;
   }
-}
-@media (min-width: 1240px) {
-  .calendar-workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(550px, 46%);
+  .calendar-shared-note {
+    padding-block: 7px;
   }
-  .calendar-sidebar,
-  .calendar-sidebar:has(.calendar-shares:empty) {
-    grid-template: minmax(0, 1fr) / minmax(0, 1.06fr) minmax(0, 1fr);
+  .calendar-shared-text {
+    margin-block: 6px;
+  }
+  .calendar-comments,
+  .calendar-comment-form {
+    margin-top: 6px;
   }
 }
 @media (min-width: 821px) and (max-height: 660px) {
